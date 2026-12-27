@@ -31,11 +31,6 @@ const cnt = (p, d) => list(p, d).filter(x => x.y).length;
 const slot = (p, d) => d === now() && kind(d) === 'week' && !took(p, d).length && !day(d).skip[p] && free().length > 0;
 const sum = (p, d) => list(p, d).length + (slot(p, d) ? 1 : 0);
 const fin = (p, d) => plan(d).k !== 'rest' && sum(p, d) > 0 && cnt(p, d) === sum(p, d);
-// 채찍: 정해진 날에 세 번 이상 이어서 못 한 일 가운데 가장 오래 밀린 것 하나
-const late = (p, h) => { let n = 0; for (let i = 1; i < 60; i++) { const d = add(now(), -i), x = S.days[d] && list(p, d).find(y => y.id === h.id); if (!x) continue; if (x.y) break; n++ } return n };
-const whip = p => list(p, now()).filter(h => !h.y && h.g !== 3).map(h => ({ h, n: late(p, h) })).filter(x => x.n >= 3).sort((a, b) => b.n - a.n)[0];
-const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
-const bell = p => Object.assign({ am: '07:30', pm: '20:00', ch: true }, S.people[p].bell);
 
 // 한 번의 누름. 같은 것이 두 번 와도 결과가 같다
 const txt = (v, n) => String(v == null ? '' : v).slice(0, n);
@@ -64,7 +59,6 @@ const apply = o => {
     const v = o.v, k = o.k;
     if (k === 'why') S.why = txt(v, 60);
     else if (k === 'name') { if (txt(v, 8).trim()) S.people[p].name = txt(v, 8).trim() }
-    else if (k === 'bell') { if (v && typeof v === 'object') S.people[p].bell = { am: HM.test(v.am) ? v.am : '', pm: HM.test(v.pm) ? v.pm : '', ch: v.ch === true } }
     else if (k === 'habits') S.people[p].habits = habits(v);
     else if (k === 'chores') S.chores = habits(v, true);
     else if (k === 'clean') S.clean = habits(v);
@@ -81,6 +75,9 @@ let tab='today',peek=false,month='',pick='',undo=null,timer;
 const all=()=>S.before+Object.keys(S.days).reduce((n,d)=>n+(d>=S.from&&d<=now()?fin(0,d)+fin(1,d):0),0);
 const jar=()=>Math.max(0,all()-S.prize.used);
 month=now().slice(0,7);pick=now();
+// 채찍: 정해진 날에 세 번 이상 이어서 못 한 일 가운데 가장 오래 밀린 것 하나
+const late=(p,h)=>{let n=0;for(let i=1;i<60;i++){const d=add(now(),-i),x=S.days[d]&&list(p,d).find(y=>y.id===h.id);if(!x)continue;if(x.y)break;n++}return n};
+const whip=p=>list(p,now()).filter(h=>!h.y&&h.g!==3).map(h=>({h,n:late(p,h)})).filter(x=>x.n>=3).sort((a,b)=>b.n-a.n)[0];
 const nm=p=>esc(S.people[p].name);
 const toast=(m,back)=>{$('toast').firstChild.textContent=m;undo=back;$('undo').hidden=!back;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,6000)};
 const sky=()=>{
@@ -102,12 +99,12 @@ const prize=()=>{const g=S.prize.goal,n=jar(),f=n>=g;return`<h2>우리 당근<sm
 const DAYS=[1,2,3,4,5,6,0];
 const V={
 today(){const t=now(),m=S.me,o=1-m,c=day(t).cheer,k=kind(t),F=fin(m,t),W=k==='rest'?null:whip(m),lo=sum(o,t)-cnt(o,t);
-  if(k==='rest')return `<div class="rest"><b>아무것도 안 해도 돼요</b>어제까지 한 것으로 충분해요. 둘이 푹 쉬어요.</div>`+bellCard()+prize();
+  if(k==='rest')return `<div class="rest"><b>아무것도 안 해도 돼요</b>어제까지 한 것으로 충분해요. 둘이 푹 쉬어요.</div>`+prize();
   return (c[o]?`<div class="got">${nm(o)} 님이 응원을 보냈어요</div>`:'')+
   `<h2 class="p${m}">${nm(m)}의 오늘<small>${sum(m,t)}개 중 ${cnt(m,t)}개</small></h2>`+
   (W?`<div class="whip"><b>${esc(W.h.name)}, ${W.n}번이나 미뤘어요</b>오늘은 이것부터 끝내요.</div>`:'')+
   (F?`<div class="rest"><b>당근 하나 받았어요</b>${lo?`${nm(o)} 님도 마치면 거실에 불이 켜져요.`:'둘 다 끝냈어요. 깨끗한 거실에서 쉬어요.'}<button id="peek">${peek?'목록 접기':'오늘 한 일 보기'}</button></div>`:'')+
-  (!F||peek?`<div style="padding-top:${F?10:0}px">${rows(m,t,W?.h.id)}${pickBox(m)}</div>`:'')+(sum(m,t)?'':`<button class="btn p${m}" data-tab="edit">매일 할 일 정하기</button>`)+bellCard()+
+  (!F||peek?`<div style="padding-top:${F?10:0}px">${rows(m,t,W?.h.id)}${pickBox(m)}</div>`:'')+(sum(m,t)?'':`<button class="btn p${m}" data-tab="edit">매일 할 일 정하기</button>`)+
   `<h2 class="p${o}">${nm(o)}의 오늘<small>${fin(o,t)?'다 하고 쉬는 중':''}</small></h2>`+pal(o,t)+
   `<button class="btn p${o} ${c[m]?'':'line'}" id="cheer" aria-pressed="${!!c[m]}">${c[m]?'응원을 보냈어요':nm(o)+' 님에게 응원 보내기'}</button>`+prize()},
 later(){const t=now(),m=S.me,L=open(),D=S.later.filter(c=>c.ok).sort((a,b)=>a.on<b.on?1:-1);
@@ -131,7 +128,6 @@ edit(){const m=S.me,E=(L,k,c)=>L.map((h,i)=>`<div class="ed ${c}"><input id="n-$
   <h2>대청소 날과 쉬는 날</h2><div class="nm">${sel('big','대청소 날')}${sel('rest','쉬는 날')}</div><button class="btn line" id="swap">두 날을 서로 바꾸기</button>
   <h2>대청소 날에 같이 할 일</h2>${E(S.clean,'clean','')}
   <h2>당근을 모아 받을 상</h2><div class="nm"><label>상<input id="pz" value="${esc(S.prize.name)}" maxlength="24"></label><label class="n">당근 수<input id="pg" type="number" inputmode="numeric" min="3" max="30" value="${S.prize.goal}"></label></div>
-  ${bellBox()}
   <h2>화면에 보이는 이름</h2><div class="nm">${[0,1].map(p=>`<label class="p${p}">${p?'분홍색':'파란색'}<input id="nm-${p}" data-nm="${p}" value="${nm(p)}" maxlength="8"></label>`).join('')}</div>`+(S.mate?`<h2>${nm(1-m)} 님 휴대폰</h2><p class="tip">링크를 복사해 보내면 ${nm(1-m)} 님 화면이 바로 열려요. 다른 사람에게는 보내지 마세요.</p><button class="btn line" id="mate">${nm(1-m)} 님 링크 복사</button><input id="mt" readonly hidden aria-label="링크">`:'')}};
 // 열쇠와 서버 주소는 링크의 # 뒤에만 있다. 이 파일에는 없다
 const store = { get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch { } } };
@@ -148,7 +144,7 @@ async function flush(m) {
   try {
     const c = new AbortController(), k = setTimeout(() => c.abort(), 30000);
     const r = await fetch(API, { method: 'POST', body: JSON.stringify({ k: cred.k, t, m, ops: queue }), signal: c.signal }); clearTimeout(k);
-    const j = await r.json(); setTimeout(mend, 50); if (j.err === 'key') lost = 'key'; if (!j.ok) throw j.err;
+    const j = await r.json(); if (j.err === 'key') lost = 'key'; if (!j.ok) throw j.err;
     const old = S?.days || {}; S = j.s; for (const d in old) if (d < S.from && !S.days[d]) S.days[d] = old[d];
     queue.splice(0, n); queue.forEach(apply); lost = ''; wait = 0; keep();
     if (typing() || held) stale = true; else draw(true);
@@ -160,7 +156,7 @@ let last = '', held = false; // 누르고 있는 동안에는 화면을 바꾸�
 addEventListener('pointerdown', () => { held = true }, true);
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => setTimeout(() => { held = false; if (stale && !typing()) { stale = false; draw(true) } }, 80), true);
 const draw = quiet => {
-  if (!S) { $('sky').style.display = $('nav').style.display = 'none'; $('main').innerHTML = `<div class="hello"><h1>${!cred ? '받은 링크로 열어 주세요' : lost === 'key' ? '이 링크는 쓸 수 없어요' : lost ? '아직 못 불러왔어요' : '불러오는 중이에요'}</h1><p>${!cred ? '두 사람에게 하나씩 있는 링크로 열면 바로 자기 화면이 나와요.' : lost === 'key' ? '새 링크를 받아 다시 열어 주세요.' : lost ? '인터넷이 되면 저절로 다시 불러와요.' : ''}</p>${cred ? '' : '<form id="f0"><input id="lk" placeholder="받은 링크 붙여 넣기" aria-label="받은 링크" autocomplete="off"><button>열기</button></form>'}</div>`; return }
+  if (!S) { $('sky').style.display = $('nav').style.display = 'none'; $('main').innerHTML = `<div class="hello"><h1>${!cred ? '받은 링크로 열어 주세요' : lost === 'key' ? '이 링크는 쓸 수 없어요' : lost ? '아직 못 불러왔어요' : '불러오는 중이에요'}</h1><p>${!cred ? '두 사람에게 하나씩 있는 링크로 열면 바로 자기 화면이 나와요.' : lost === 'key' ? '새 링크를 받아 다시 열어 주세요.' : lost ? '인터넷이 되면 저절로 다시 불러와요.' : ''}</p></div>`; return }
   const f = document.activeElement?.id, keepNew = [...document.querySelectorAll('form input')].map(x => [x.id, x.value]);
   $('nav').style.display = ''; edit(now()).plan = make(now()); const html = V[tab](); if (quiet && html === last) { sky(); note(); return } last = html; $('main').innerHTML = html; $('sky').style.display = tab === 'today' ? '' : 'none';
   for (const [i, v] of keepNew) if (v && $(i)) $(i).value = v;
@@ -192,10 +188,6 @@ $('main').onclick = async e => {
   else if (b.id === 'won') { const u = S.prize.used; act(setL('used', u + S.prize.goal)); toast('상 받은 날! 당근을 다시 모아요', () => act(setL('used', u))) }
   else if (b.id === 'swap') act(setL('week', [S.rest, S.big]));
   else if (D.drop) { const c = copy(F(D.drop)); act({ o: 'del', i: c.id }); toast(`'${c.name}' 뺐어요`, () => act({ o: 'put', i: c.id, v: c.name, w: c.who, on: c.on, ok: c.ok })) }
-  else if (b.id === 'bon' || b.id === 'btry') return ring(b);
-  else if (b.id === 'boff') { store.set('gs-bell', 'no'); const u = sub; sub = null; draw(); if (u) { call({ off: u.endpoint }).catch(() => { }); u.unsubscribe().catch(() => { }) } toast('이 휴대폰에서는 알림이 안 와요'); return }
-  else if (b.id === 'bno') store.set('gs-bell', 'no');
-  else if (b.id === 'bch') act(setL('bell', Object.assign(bell(m), { ch: !bell(m).ch })));
   else if (D.tab) return go(D.tab);
   else if (D.pick) pick = D.pick;
   else if (b.id === 'prev' || b.id === 'next') { const [y, o] = month.split('-').map(Number); month = iso(new Date(y, o - 1 + (b.id === 'next' ? 1 : -1), 1)).slice(0, 7); pick = month === t.slice(0, 7) ? t : month + '-01'; if (month + '-01' < S.from) flush(month) }
@@ -220,49 +212,13 @@ $('main').oninput = e => {
 };
 $('main').onchange = e => {
   const E = e.target; commit();
-  if (E.id === 'bam' || E.id === 'bpm') { act(setL('bell', Object.assign(bell(S.me), { [E.id.slice(1)]: E.value }))); draw() }
   if (E.id === 'big' || E.id === 'rest') { const v = +E.value, o = E.id === 'big' ? [v, S.rest === v ? S.big : S.rest] : [S.big === v ? S.rest : S.big, v]; act(setL('week', o)); draw() }
 };
 $('main').addEventListener('focusout', () => setTimeout(() => { if (stale && !typing()) { stale = false; draw(true) } }, 50));
 $('main').onsubmit = e => {
-  e.preventDefault(); if (e.target.id === 'f0') { const m = /#([\w-]{20,120}\.[a-f0-9]{40})/.exec($('lk').value); if (m) { store.set('gs-link', m[1]); location.reload() } else { $('lk').value = ''; $('lk').placeholder = '링크를 붙여 주세요' } return }
-  commit(); const f = e.target.querySelector('input'), v = f.value.trim(), k = e.target.dataset.add, id = uid(); if (!v) return;
+  e.preventDefault(); commit(); const f = e.target.querySelector('input'), v = f.value.trim(), k = e.target.dataset.add, id = uid(); if (!v) return;
   if (!k) act({ o: 'put', i: id, v }); else act(setL(k, copy(LK[k]()).concat({ id, name: v, small: '', days: k === 'chores' ? Array(7).fill(null) : undefined })));
   f.value = ''; draw(); $(f.id)?.focus({ preventScroll: true });
-};
-// 알림. 켜기는 꼭 사람이 누른 때에만 묻는다(아이폰 규칙)
-let reg = null, sub = null, mended = false, ringing = false;
-const CAN = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const PHONE = /iPhone|iPad/.test(navigator.userAgent), APP = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const bellOn = () => CAN && !!sub && Notification.permission === 'granted' && store.get('gs-bell') === 'on';
-const call = async push => { const c = new AbortController(), k = setTimeout(() => c.abort(), 30000); try { const j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ k: cred.k, push }), signal: c.signal })).json(); if (!j.ok) throw Error(j.err); return j } finally { clearTimeout(k) } };
-const pack = s => { const j = s.toJSON(); return { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth } };
-const subscribe = async () => {
-  const k = S.vk, dec = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-  const old = await reg.pushManager.getSubscription(), ok = old?.options?.applicationServerKey; if (old && ok) { const a = new Uint8Array(ok); if (a.length === dec.length && a.every((x, i) => x === dec[i])) return old; await old.unsubscribe() }
-  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: dec });
-};
-const ring = async b => {
-  if (ringing) return; ringing = true; b.disabled = true; let why = '';
-  try {
-    const p = await Notification.requestPermission(); if (p !== 'granted') { why = 'no'; return }
-    why = '휴대폰'; reg ||= await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; sub = await subscribe(); store.set('gs-bell', 'on');
-    why = '서버'; const j = await call({ on: pack(sub) }); why = j.code >= 200 && j.code < 300 ? '' : '보내기 ' + j.code;
-  } catch (x) { why += ' ' + (x?.name || '') + ' ' + (x?.message || '').slice(0, 40) }
-  finally { ringing = false; draw(); toast(why === 'no' ? '알림을 허용해야 보낼 수 있어요' : why ? '알림이 안 됐어요. 화면을 캡처해 주세요: ' + why : '방금 알림을 하나 보냈어요'); flush() }
-};
-// 켜 둔 휴대폰인데 서버나 휴대폰이 잊었으면 조용히 다시 잇는다
-const mend = async () => {
-  if (mended || !S?.vk || !reg || !CAN || Notification.permission !== 'granted' || store.get('gs-bell') !== 'on') return; mended = true;
-  try { sub = await subscribe(); if (!(S.ph || []).includes(sub.endpoint.slice(-16))) await call({ on: pack(sub), quiet: true }) } catch { }
-};
-const HOWTO = '사파리의 공유 버튼에서 <b>홈 화면에 추가</b>를 누르고, 새로 생긴 아이콘으로 열어 주세요.';
-const bellCard = () => store.get('gs-bell') || !S.vk || !CAN && !(PHONE && !APP) ? '' : `<div class="bell"><b>앱을 안 열어도 알려 드릴까요?</b>${CAN ? `<p>아침에 첫 걸음 하나, 저녁에는 남은 일이 있을 때만 와요.</p><button class="btn p${S.me}" id="bon">알림 켜기</button><button class="q" id="bno">괜찮아요</button>` : `<p>${HOWTO}</p><button class="q" id="bno">나중에</button>`}</div>`;
-const bellBox = () => {
-  const m = S.me, B = bell(m), T = s => { const h = +s.slice(0, 2); return `${h < 12 ? '아침' : '저녁'} ${h % 12 || 12}시${s.slice(3) === '30' ? ' 30분' : ''}` };
-  const sel = (id, l, v, a, z) => { const o = []; for (let i = a * 2; i <= z * 2; i++) o.push(String(i >> 1).padStart(2, '0') + (i % 2 ? ':30' : ':00')); if (v && !o.includes(v)) o.push(v); return `<label for="${id}">${l}<select id="${id}"><option value="">안 받기</option>${o.map(x => `<option value="${x}" ${x === v ? 'selected' : ''}>${T(x)}</option>`).join('')}</select></label>` };
-  return `<h2>${nm(m)} 님에게 오는 알림</h2>` + (!S.vk ? '<p class="tip">곧 쓸 수 있어요.</p>' : !CAN ? `<p class="tip">${PHONE && !APP ? HOWTO : '이 휴대폰에서는 알림을 켤 수 없어요. 아이콘을 지우고 링크로 다시 넣어 보세요.'}</p>` : Notification.permission === 'denied' ? '<p class="tip">휴대폰의 설정 → 알림 → 갓생살기에서 알림 허용을 켜 주세요.</p>' : !bellOn() ? `<p class="tip">앱을 안 열어도 알려 드려요. 하루 몫을 다 한 날과 쉬는 날에는 안 와요.</p><button class="btn p${m}" id="bon">알림 켜기</button>`
-    : `<div class="nm">${sel('bam', '아침, 첫 걸음 하나', B.am, 5, 11)}${sel('bpm', '저녁, 남은 일이 있을 때', B.pm, 17, 22)}</div><button class="btn line" id="bch" aria-pressed="${B.ch}">${nm(1 - m)} 님의 응원 ${B.ch ? '받는 중' : '안 받는 중'}</button><p class="tip">하루 몫을 다 한 날과 쉬는 날에는 안 와요. 정한 시간보다 몇 분 늦게 올 수 있어요.</p><div class="two"><button class="q" id="btry">알림 하나 보내 보기</button><button class="q" id="boff">이 휴대폰에서 끄기</button></div>`);
 };
 let shown = now();
 const fresh = async () => { // 새 화면이 올라왔으면 한 번만 새로 연다
@@ -273,6 +229,5 @@ document.addEventListener('visibilitychange', () => { wake(); if (document.visib
 addEventListener('online', wake); addEventListener('hashchange', () => location.reload()); setInterval(wake, 45000);
 if (cred) try { const c = JSON.parse(store.get(box)); if (c?.S?.people) { S = c.S; queue = c.queue || [] } } catch { }
 draw(); flush(); fresh();
-if (cred && CAN) navigator.serviceWorker.register('sw.js').then(async r => { reg = r; sub = await r.pushManager.getSubscription(); if (S && !typing()) draw(true); mend() }).catch(() => { });
 
 }
