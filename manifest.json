@@ -1,0 +1,17 @@
+{
+ "name": "갓생살기",
+ "short_name": "갓생살기",
+ "lang": "ko",
+ "id": "/godlife/",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#14204a",
+ "theme_color": "#14204a",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}
